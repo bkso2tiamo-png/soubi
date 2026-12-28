@@ -18,7 +18,7 @@ small{color:#b8a890;font-size:13px}
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="start"><h1>装備厳選 試作版</h1><p>縦のままでも、横画面で始まります。携帯を左へ倒して持ってください。</p><p><small>タップで選ぶ・説明を見る／長押しで装備・外す・スキル+1<br>はじめは約20MBを読み込みます。Wi-Fiがおすすめです。</small></p><div id="bar"><i></i></div><button id="go" disabled>読み込み中…</button><label><input type="checkbox" id="low"> 軽い表示（音なし・粗い画面）</label><small id="msg"></small><small id="home" style="display:none;color:#9df0b0">ホーム画面に追加すると、アプリのように全画面で遊べます。<br>セーブは追加する前と別になるので、先に追加してから始めてください。</small><button id="rep" style="display:none">状況を見る・送る</button></div>
 <div id="ov"><div id="box"></div></div>
-<script src="engine.js?v=faef6f21b8"></script>
+<script src="engine.js?v=5280ad93c4"></script>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('canvas'),KEY='soubi_save',errs=[];
@@ -55,10 +55,10 @@ window.sg={reply:null,lan:location.protocol==='http:'&&/^\/\d{4}\//.test(locatio
   open(1,el('b',{textContent:'相手のカードを読み取る'}),el('label',{className:'b',textContent:'カードの画像を選ぶ　'},f),a,el('div',{className:'r'},el('button',{textContent:'呪文を読み取る',onclick:()=>close(a.value||' ')}),el('button',{textContent:'やめる',onclick:()=>close('')})))},
  image(b,n){open(0,el('small',{textContent:'画像を長押しして「写真に保存」または「共有」を選んでください'}),el('img',{src:'data:image/png;base64,'+b,alt:n}),el('button',{textContent:'閉じる',onclick:()=>close()}))}};
 // ---- 読み込み。大きなファイルは圧縮して置いてある
-const SIZE=27585040,FILES={'wasm': ['wasm0.txt', 'wasm1.txt'], 'pck': ['pck0.txt', 'pck1.txt']};let got=0;const bar=document.querySelector('#bar i');
+const SIZE=27591200,FILES={'wasm': ['wasm0.txt', 'wasm1.txt'], 'pck': ['pck0.txt', 'pck1.txt']};let got=0;const bar=document.querySelector('#bar i');
 // 文字で置いたファイルを、少しずつ元に戻しながら受け取る（一度に広げると携帯のメモリが足りなくなるため）
 const grab=async n=>{const out=[],td=new TextDecoder();let rest='';
- for(const p of FILES[n]){let r;for(let k=0;;k++){try{r=await fetch(p+"?v=faef6f21b8");if(r.ok)break;throw new Error(r.status)}catch(e){if(k>2)throw new Error(p+' '+e.message);await new Promise(q=>setTimeout(q,900))}}
+ for(const p of FILES[n]){let r;for(let k=0;;k++){try{r=await fetch(p+"?v=5280ad93c4");if(r.ok)break;throw new Error(r.status)}catch(e){if(k>2)throw new Error(p+' '+e.message);await new Promise(q=>setTimeout(q,900))}}
   const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;got+=value.length;bar.style.width=Math.min(100,got/SIZE*100)+'%';
    const s=rest+td.decode(value,{stream:true}),n4=s.length-s.length%4;rest=s.slice(n4);const b=atob(s.slice(0,n4)),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);out.push(a)}}
  return new Blob(out)};
