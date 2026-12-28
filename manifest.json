@@ -1,0 +1,1 @@
+{"name": "装備厳選", "short_name": "装備厳選", "start_url": "./", "scope": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#120e0c", "theme_color": "#120e0c", "icons": [{"src": "icon180.png", "sizes": "180x180", "type": "image/png"}, {"src": "icon512.png", "sizes": "512x512", "type": "image/png"}]}

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>装備厳選</title>
+<meta name="robots" content="noindex"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="装備厳選"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#120e0c"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon180.png"><link rel="icon" href="icon180.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#120e0c;color:#f0e4d0;font:16px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas{position:fixed;left:0;top:0;display:block;outline:0;transform-origin:0 0;touch-action:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#1e1814}
+h1{font-size:30px;margin:0;color:#ffe0a0}p{margin:0;max-width:34em}
+button,.b{font:inherit;font-weight:600;min-height:48px;padding:10px 26px;border:2px solid #d8a860;border-radius:6px;background:#5a4430;color:#fff2d8;cursor:pointer}
+#bar{width:min(320px,80vw);height:14px;border:2px solid #b88a48;border-radius:8px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#e8b04c}
+small{color:#b8a890;font-size:13px}
+#ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000b;padding:14px;z-index:5}
+#box{background:#241c17;border:2px solid #b88a48;border-radius:8px;padding:14px;width:min(560px,96vw);max-height:94vh;overflow:auto;display:flex;flex-direction:column;gap:10px;touch-action:auto}
+#box b{color:#ffe0a0;font-size:18px}textarea{width:100%;height:24vh;min-height:88px;font-size:16px;background:#120e0c;color:#fff;border:2px solid #8a6a40;border-radius:6px;padding:8px;-webkit-user-select:text;user-select:text;touch-action:auto}
+#box img{width:100%;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:auto}.r{display:flex;gap:10px;flex-wrap:wrap}.r>*{flex:1}
+</style></head><body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="start"><h1>装備厳選 試作版</h1><p>縦のままでも、横画面で始まります。携帯を左へ倒して持ってください。</p><p><small>タップで選ぶ・説明を見る／長押しで装備・外す・スキル+1<br>はじめは約20MBを読み込みます。Wi-Fiがおすすめです。</small></p><div id="bar"><i></i></div><button id="go" disabled>読み込み中…</button><label><input type="checkbox" id="low"> 軽い表示（音なし・粗い画面）</label><small id="msg"></small><small id="home" style="display:none;color:#9df0b0">ホーム画面に追加すると、アプリのように全画面で遊べます。<br>セーブは追加する前と別になるので、先に追加してから始めてください。</small><button id="rep" style="display:none">状況を見る・送る</button></div>
+<div id="ov"><div id="box"></div></div>
+<script src="engine.js?v=faef6f21b8"></script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('canvas'),KEY='soubi_save',errs=[];
+const err=s=>{errs.push(new Date().toLocaleTimeString()+' '+String(s).slice(0,300));if(errs.length>25)errs.shift()};
+addEventListener('error',e=>err(e.message));addEventListener('unhandledrejection',e=>err(e.reason));
+// ---- 画面の向き。縦持ちのときは90度回して横画面にする
+window.sgRot=()=>innerHeight>innerWidth;
+window.sgSize=()=>sgRot()?[innerHeight,innerWidth]:[innerWidth,innerHeight];
+let low=false,stage='';
+window.sgScale=()=>low?1:Math.min(devicePixelRatio||1,1.85);
+const mark=s=>{stage=s;try{localStorage.setItem('soubi_stage',s)}catch(e){}};
+const turn=()=>{cv.style.transform=sgRot()?`translateX(${innerWidth}px) rotate(90deg)`:'none'};addEventListener('resize',turn);turn();
+window.sgPos=(e,r,c)=>sgRot()?[(e.clientY-r.top)*c.width/r.height,(r.right-e.clientX)*c.height/r.width]:[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];
+// ---- セーブ。この端末と、あなた専用の保存場所（使えるとき）の両方に置く
+let cur='',db=null,dbOK=false,last='',busy=false,ts=0;
+const b64=async s=>{const r=new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip')));const a=new Uint8Array(await r.arrayBuffer());let o='';for(let i=0;i<a.length;i+=8192)o+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(o)};
+const unb=async s=>new Response(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+const local=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'null');return v&&v.d?v:null}catch(e){return null}};
+const push=async()=>{if(!db||!dbOK||busy||!cur||cur===last)return;busy=true;const c=cur;try{await db.doc('save/main').set({d:await b64(c),t:ts});last=c}catch(e){err('保存先: '+e)}busy=false};
+const boot=(async()=>{const l=local();if(l){cur=l.d;ts=l.t}
+ const w=ms=>new Promise(r=>setTimeout(()=>r(null),ms));
+ const read=(async()=>{try{db=self.claude&&await claude.use('db');if(!db)return;const s=await db.doc('save/main').get();if(s.metadata&&s.metadata.fromCache&&!s.exists)return;dbOK=true;if(s.exists){const v=s.data();if(v.t>ts){return {d:await unb(v.d),t:v.t}}}}catch(e){err('保存先: '+e)}})();
+ const v=await Promise.race([read,w(7000)]);if(v){cur=v.d;ts=v.t}})();
+setInterval(push,40000);addEventListener('visibilitychange',()=>{if(document.hidden)push()});
+// ---- ゲームから呼ばれるもの
+const ov=$('ov'),box=$('box');let done=null;
+const close=v=>{ov.style.display='none';box.textContent='';const f=done;done=null;if(f&&sg.reply)sg.reply(v||'');cv.focus()};
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const open=(ask,...k)=>{done=ask?1:null;box.replaceChildren(...k);ov.style.display='flex'};
+window.sg={reply:null,lan:location.protocol==='http:'&&/^\/\d{4}\//.test(location.pathname),async send(){let ok='';try{const r=await fetch('save',{method:'POST',body:cur});if(r.ok)ok='ok'}catch(e){err(e)}if(sg.reply)sg.reply(ok)},load:()=>cur,save:s=>{cur=s;ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify({d:s,t:ts}))}catch(e){err('端末に保存できません')}},errs:()=>errs.join('\n')||'なし',
+ text(t,n,s){const a=el('textarea',{value:s,readOnly:true}),c=el('button',{textContent:'コピー'});c.onclick=async()=>{a.focus();a.setSelectionRange(0,s.length);try{await navigator.clipboard.writeText(s);c.textContent='コピーしました'}catch(e){c.textContent=document.execCommand('copy')?'コピーしました':'文字を長押しでコピーしてください'}};open(0,el('b',{textContent:t}),el('small',{textContent:n}),a,el('div',{className:'r'},c,el('button',{textContent:'閉じる',onclick:()=>close()})))},
+ input(t,n){const a=el('textarea',{id:'in'});open(1,el('b',{textContent:t}),el('small',{textContent:n}),a,el('div',{className:'r'},el('button',{textContent:'決定',onclick:()=>close(a.value||' ')}),el('button',{textContent:'やめる',onclick:()=>close('')})))},
+ card(){const a=el('textarea',{placeholder:'呪文をここに貼り付け'}),f=el('input',{type:'file',accept:'image/*'});f.onchange=()=>{const q=f.files[0];if(!q)return;const u=URL.createObjectURL(q),im=new Image;im.onload=()=>{const c=el('canvas',{width:im.naturalWidth,height:im.naturalHeight});c.getContext('2d').drawImage(im,0,0);close('IMG:'+c.toDataURL('image/png').split(',')[1]);URL.revokeObjectURL(u)};im.onerror=()=>{close('IMG:AAAA')};im.src=u};
+  open(1,el('b',{textContent:'相手のカードを読み取る'}),el('label',{className:'b',textContent:'カードの画像を選ぶ　'},f),a,el('div',{className:'r'},el('button',{textContent:'呪文を読み取る',onclick:()=>close(a.value||' ')}),el('button',{textContent:'やめる',onclick:()=>close('')})))},
+ image(b,n){open(0,el('small',{textContent:'画像を長押しして「写真に保存」または「共有」を選んでください'}),el('img',{src:'data:image/png;base64,'+b,alt:n}),el('button',{textContent:'閉じる',onclick:()=>close()}))}};
+// ---- 読み込み。大きなファイルは圧縮して置いてある
+const SIZE=27585040,FILES={'wasm': ['wasm0.txt', 'wasm1.txt'], 'pck': ['pck0.txt', 'pck1.txt']};let got=0;const bar=document.querySelector('#bar i');
+// 文字で置いたファイルを、少しずつ元に戻しながら受け取る（一度に広げると携帯のメモリが足りなくなるため）
+const grab=async n=>{const out=[],td=new TextDecoder();let rest='';
+ for(const p of FILES[n]){let r;for(let k=0;;k++){try{r=await fetch(p+"?v=faef6f21b8");if(r.ok)break;throw new Error(r.status)}catch(e){if(k>2)throw new Error(p+' '+e.message);await new Promise(q=>setTimeout(q,900))}}
+  const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;got+=value.length;bar.style.width=Math.min(100,got/SIZE*100)+'%';
+   const s=rest+td.decode(value,{stream:true}),n4=s.length-s.length%4;rest=s.slice(n4);const b=atob(s.slice(0,n4)),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);out.push(a)}}
+ return new Blob(out)};
+const open_=b=>new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+const go=$('go'),of=window.fetch.bind(window),msg=$('msg');let data={};
+const fail=window.sgFail=e=>{const s=(e&&e.message)||e;err(stage+'：'+s);msg.textContent='「'+stage+'」で止まりました：'+s;go.textContent='もう一度';go.disabled=false;go.onclick=()=>location.reload();$('start').style.display='flex';$('rep').style.display=''};
+const ua=()=>navigator.userAgent+' / '+innerWidth+'x'+innerHeight+' x'+devicePixelRatio+' / '+(isSecureContext?'https':'http');
+$('rep').onclick=()=>sg.text('不具合メモ','コピーするか、この画面を撮って送ってください','止まった所：'+stage+'\n'+ua()+'\n'+sg.errs());
+if(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone)$('home').style.display='';
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>err('通信なし用: '+e));
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+(async()=>{let prev='';try{prev=localStorage.getItem('soubi_stage')||''}catch(e){}
+ if(prev&&prev!=='終了'){err('前回は「'+prev+'」の途中で閉じられました');if(prev!=='遊んでいる途中'){$('low').checked=true;msg.textContent='前回は「'+prev+'」で止まったので、軽い表示で始めます'}$('rep').style.display=''}
+ const miss=[];if(typeof WebAssembly==='undefined')miss.push('WebAssembly');if(typeof DecompressionStream==='undefined')miss.push('DecompressionStream');try{if(!document.createElement('canvas').getContext('webgl2'))miss.push('WebGL2')}catch(e){miss.push('WebGL2')}
+ stage='読み込み';if(miss.length){fail('この端末では使えない機能があります（'+miss.join('、')+'）');return}
+ try{const w=await grab('wasm'),p=await grab('pck');await boot;data={w,p}}catch(e){fail(e);return}
+ go.disabled=false;go.textContent='はじめる';
+ if(sg.lan&&!cur){const b=el('button',{textContent:'PCの続きから始める'});b.onclick=async()=>{b.disabled=true;try{const r=await of('save');if(!r.ok)throw new Error(r.status);sg.save(await r.text());b.textContent='PCの続きを読み込みました'}catch(e){b.textContent='PCから読めませんでした';err(e)}};go.after(b)}
+ go.onclick=async()=>{go.disabled=true;low=$('low').checked;const say=s=>{mark(s);go.textContent=s+'…'};
+  const slow=setTimeout(()=>{msg.textContent='時間がかかっています。1分たっても始まらないときは、下のボタンから状況を送ってください';$('rep').style.display=''},25000);
+  try{say('展開');const pck=await open_(data.p);window.fetch=(u,o)=>{const s=String(u&&u.url||u);if(s.endsWith('index.wasm'))return open_(data.w).then(b=>{data={};return new Response(b,{headers:{'content-type':'application/wasm'}})});if(s.endsWith('index.pck'))return Promise.resolve(new Response(pck));return of(u,o)};
+   say('起動');const a=low?['--audio-driver','Dummy']:[];
+   const e=new Engine({args:a,canvasResizePolicy:2,executable:'index',mainPack:'index.pck',experimentalVK:false,focusCanvas:true,gdextensionLibs:[],ensureCrossOriginIsolationHeaders:false,serviceWorker:'',canvas:cv,onPrintError:(...x)=>{const s=x.join(' ');console.error(s);err(s)}});
+   await e.startGame();clearTimeout(slow);window.fetch=of;$('start').style.display='none';mark('遊んでいる途中');window.sgReady=true;turn()}catch(e){clearTimeout(slow);fail(e)}}})();
+addEventListener('pagehide',()=>{if(window.sgReady)mark('終了')});addEventListener('pageshow',e=>{if(e.persisted&&window.sgReady)mark('遊んでいる途中')});
+cv.addEventListener('webglcontextlost',()=>{err('画面の描画が止まりました');fail('描画が止まりました')});
+}
+</script></body></html>
