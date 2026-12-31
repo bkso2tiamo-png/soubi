@@ -18,7 +18,7 @@ button,.b{font:inherit;font-weight:600;min-height:48px;padding:10px 26px;border:
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="start"><h1>装備厳選 試作版</h1><p>縦のままでも、横画面で始まります。携帯を左へ倒して持ってください。</p><p><small>タップで選ぶ・説明を見る／長押しで装備・外す・スキル+1<br>はじめは約20MBを読み込みます。Wi-Fiがおすすめです。</small></p><div id="bar"><i></i></div><button id="go" disabled>読み込み中…</button><label><input type="checkbox" id="low"> 軽い表示（音なし・粗い画面）</label><small id="msg"></small><small id="home" style="display:none;color:#9df0b0">ホーム画面に追加すると、アプリのように全画面で遊べます。<br>セーブは追加する前と別になるので、先に追加してから始めてください。</small><button id="rep" style="display:none">状況を見る・送る</button></div>
 <div id="ov"><div id="box"></div></div>
-<script src="engine.js?v=a221cf4b69"></script>
+<script src="engine.js?v=70ec7c659d"></script>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('canvas'),KEY='soubi_save',errs=[];
@@ -83,7 +83,7 @@ window.sg={bgm:n=>{muGo(String(n))},bgmv:v=>{mu.v=+v;if(mu.c&&mu.n)muFade(mu.v,.
   sh.onclick=async()=>{if(!can){m.textContent=alt;return}try{await navigator.share({files:[f]});m.textContent='共有の画面を閉じました'}catch(e){if(e.name!=='AbortError'){err('共有：'+e.name);m.textContent=alt}}};
   const d=el('div',{className:'side'},el('b',{textContent:'セーブ画像'}),m,sh,dl,el('button',{textContent:'閉じる',onclick:()=>{close();setTimeout(()=>URL.revokeObjectURL(u),3000)}}));if(!can)sh.style.display='none';box.classList.add('pic');open(0,im,d)}};
 // ---- 読み込み。大きなファイルは圧縮して置いてある
-const SIZE=24478784,FILES={'wasm': ['wasm0.txt'], 'pck': ['pck0.txt', 'pck1.txt']},LENS={'wasm0.txt': 8345272, 'pck0.txt': 9000000, 'pck1.txt': 7133512};let got=0;const msg=$('msg'),bar=document.querySelector('#bar i');
+const SIZE=24480660,FILES={'wasm': ['wasm0.txt'], 'pck': ['pck0.txt', 'pck1.txt']},LENS={'wasm0.txt': 8345272, 'pck0.txt': 9000000, 'pck1.txt': 7135388};let got=0;const msg=$('msg'),bar=document.querySelector('#bar i');
 // 文字で置いたファイルを、少しずつ元に戻しながら受け取る（一度に広げると携帯のメモリが足りなくなるため）
 // 途中で止まったら（12秒なにも来なければ）切って、同じ所からやり直す
 const nap=ms=>new Promise(q=>setTimeout(q,ms)),show=()=>{bar.style.width=Math.min(100,got/SIZE*100)+'%'};
@@ -98,7 +98,7 @@ const grab=async n=>{const out=[];
   if(LAN){let at=0,tot=1,k=0;while(at<tot){const parts=[];let z=0;try{const r=await pull(p+'?s='+at+'&n='+CUT,v=>{parts.push(v);z+=v.length});tot=+r.headers.get('X-Total');const want=Math.min(CUT,tot-at);if(!tot||z!==want)throw new Error('届いた長さが違います');
      out.push(dec(await new Blob(parts).text()));at+=z;got+=z;show();k=0}catch(e){await again(p,k++,e)}}continue}
   for(let k=0;;k++){const g0=got,o0=out.length,td=new TextDecoder();let rest='';
-   try{await pull(p+"?v=a221cf4b69",v=>{got+=v.length;show();const s=rest+td.decode(v,{stream:true}),n4=s.length-s.length%4;rest=s.slice(n4);out.push(dec(s.slice(0,n4)))});if(rest||got-g0!==LENS[p])throw new Error('途中で切れました');break}
+   try{await pull(p+"?v=70ec7c659d",v=>{got+=v.length;show();const s=rest+td.decode(v,{stream:true}),n4=s.length-s.length%4;rest=s.slice(n4);out.push(dec(s.slice(0,n4)))});if(rest||got-g0!==LENS[p])throw new Error('途中で切れました');break}
    catch(e){got=g0;out.length=o0;await again(p,k,e)}}}
  msg.textContent=msg.textContent.startsWith('通信が途切れた')?'':msg.textContent;return new Blob(out)};
 const open_=b=>new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -111,7 +111,7 @@ $('rep').onclick=()=>sg.text('不具合メモ','コピーするか、この画�
 if(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone)$('home').style.display='';
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(()=>{})).catch(e=>err('通信なし用: '+e));
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
-(async()=>{try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const q=await fetch('version.txt?t='+Date.now(),{cache:'no-store',signal:c.signal}),n=q.ok?(await q.text()).trim():'';if(/^[0-9a-f]{10}$/.test(n)&&n!=='a221cf4b69'&&+(sessionStorage.getItem('to_'+n)||0)<3){sessionStorage.setItem('to_'+n,+(sessionStorage.getItem('to_'+n)||0)+1);location.replace('./?v='+n);return}}catch(e){}
+(async()=>{try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const q=await fetch('version.txt?t='+Date.now(),{cache:'no-store',signal:c.signal}),n=q.ok?(await q.text()).trim():'';if(/^[0-9a-f]{10}$/.test(n)&&n!=='70ec7c659d'&&+(sessionStorage.getItem('to_'+n)||0)<3){sessionStorage.setItem('to_'+n,+(sessionStorage.getItem('to_'+n)||0)+1);location.replace('./?v='+n);return}}catch(e){}
  let prev='',old=null,auto=false;try{prev=localStorage.getItem('soubi_stage')||'';old=JSON.parse(localStorage.getItem(RUN)||'null')}catch(e){}
  if(prev&&prev!=='終了'){
   if(prev!=='遊んでいる途中'){err('前回は「'+prev+'」の途中で閉じられました');$('low').checked=true;msg.textContent='前回は「'+prev+'」で止まったので、軽い表示で始めます'}
@@ -131,7 +131,7 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().ca
   try{say('展開');const pck=await open_(data.p);window.fetch=(u,o)=>{const s=String(u&&u.url||u);if(s.endsWith('index.wasm'))return open_(data.w).then(b=>{data={};return new Response(b,{headers:{'content-type':'application/wasm'}})});if(s.endsWith('index.pck'))return Promise.resolve(new Response(pck));return of(u,o)};
    say('起動');const a=low?['--audio-driver','Dummy']:[];
    const e=new Engine({args:a,canvasResizePolicy:2,executable:'index',mainPack:'index.pck',experimentalVK:false,focusCanvas:true,gdextensionLibs:[],ensureCrossOriginIsolationHeaders:false,serviceWorker:'',canvas:cv,onPrintError:(...x)=>{const s=x.join(' ');console.error(s);err(s)}});
-   await e.startGame();clearTimeout(slow);window.fetch=of;$('start').style.display='none';mark('遊んでいる途中');window.sgReady=true;setTimeout(async()=>{try{for(const k of await caches.keys())if(k.startsWith('soubi-')){const c=await caches.open(k);for(const q of await c.keys())if(q.url.includes('?v=')&&!q.url.endsWith('=a221cf4b69'))await c.delete(q)}}catch(e){}},8000);try{sessionStorage.removeItem('soubi_re')}catch(e){}run={s:Date.now(),c:(run&&run.c)||0,q:(run&&run.q)||0,l:low?1:0};beat();awake();setTimeout(()=>{if(run){run.c=0;beat()}},1200e3);turn()}catch(e){clearTimeout(slow);fail(e)}}})();
+   await e.startGame();clearTimeout(slow);window.fetch=of;$('start').style.display='none';mark('遊んでいる途中');window.sgReady=true;setTimeout(async()=>{try{for(const k of await caches.keys())if(k.startsWith('soubi-')){const c=await caches.open(k);for(const q of await c.keys())if(q.url.includes('?v=')&&!q.url.endsWith('=70ec7c659d'))await c.delete(q)}}catch(e){}},8000);try{sessionStorage.removeItem('soubi_re')}catch(e){}run={s:Date.now(),c:(run&&run.c)||0,q:(run&&run.q)||0,l:low?1:0};beat();awake();setTimeout(()=>{if(run){run.c=0;beat()}},1200e3);turn()}catch(e){clearTimeout(slow);fail(e)}}})();
 addEventListener('pagehide',()=>{if(window.sgReady)mark('終了')});addEventListener('pageshow',e=>{if(e.persisted&&window.sgReady)mark('遊んでいる途中')});
 cv.addEventListener('webglcontextlost',()=>{if(!window.sgReady){fail('描画が止まりました');return}run.w='描画の停止';beat();mark('遊んでいる途中');window.sgReady=false;if(document.hidden)addEventListener('visibilitychange',()=>location.reload(),{once:true});else setTimeout(()=>location.reload(),300)});
 }
